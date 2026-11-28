@@ -9,7 +9,9 @@
    ===================================================================== */
 (() => {
   "use strict";
-  if (window.__qxCandleConsole) return;
+  if (typeof window.qxUninstall === "function") {
+    try { window.qxUninstall(); } catch (_) {}
+  }
   window.__qxCandleConsole = true;
 
   const STORE_KEY = "rxCommunityCandleUi";
@@ -263,7 +265,6 @@
     enumerable: nativeDataDesc.enumerable,
     get() {
       const raw = nativeGetData.call(this);
-      // শুধু WebSocket থেকে আসা message ধরি (postMessage/worker বাদ)
       const tgt = this.currentTarget || this.target;
       if (!(tgt instanceof WebSocket) || !qxEngineLive) return raw;
       if (!this[PROC]) {
@@ -282,7 +283,6 @@
     return nativeSend.apply(this, arguments);
   };
 
-  // ভবিষ্যতে খোলা নতুন socket-ও যেন তালিকায় আসে
   const NativeWS = window.WebSocket;
   const HookedWS = new Proxy(NativeWS, {
     construct(target, args) {
@@ -299,15 +299,8 @@
   const APP_TITLE = "RX COMMUNITY";
   const LOGO_URL = "https://i.postimg.cc/25R5vy9c/IMG-20261128-101239-629.jpg";
 
-  /* ===================================================================
-     অংশ ১.৫ — কোনো Trader ID / License Verification নেই
-     -------------------------------------------------------------------
-     এই সংস্করণ শুধু market/socket data পর্যবেক্ষণ করে।
-     Buy/Sell বাটনে কোনো listener বা বাধা যোগ করা হয় না।
-     =================================================================== */
   const DEFAULT_CANDLE_SECONDS = 5;
 
-  // পপআপের রঙ — সাইটের লোগোর রঙে। RGB মানগুলো "r, g, b" আকারে (rgba-তে ব্যবহারের জন্য)।
   const THEME = {
     accent: "30, 144, 255",
     accent2: "56, 189, 248",
@@ -512,7 +505,6 @@
         text-align: center;
       }
       .pro-err[hidden] { display: none; }
-      /* অ্যান্ড্রয়েডে চলমান চার্টের ওপর backdrop-filter ঝলকায় — মোবাইলে blur ছাড়া গাঢ় পর্দা */
       @media (max-width: 767px), (pointer: coarse) {
         .pro-overlay { backdrop-filter: none; background-color: rgba(var(--ov), .95); }
       }
@@ -535,17 +527,22 @@
 
   const $ = (s) => root.querySelector(s);
   const proLogo = $(".pro-logo");
+  const proTitle = $(".pro-title");
+
+  if (proTitle) {
+    proTitle.textContent = APP_TITLE;
+  }
   if (proLogo) {
-    proLogo.addEventListener("error", () => { proLogo.style.display = "none"; });
-    proLogo.setAttribute("src", LOGO_URL);
+    proLogo.style.display = "";
+    proLogo.alt = APP_TITLE;
+    proLogo.addEventListener("error", () => {
+      console.warn("Logo image failed to load:", LOGO_URL);
+    });
+    proLogo.src = LOGO_URL + (LOGO_URL.includes("?") ? "&" : "?") + "t=" + Date.now();
   }
 
   /* ===================================================================
      Apple Intelligence / Siri-স্টাইল স্ক্রিন-কিনারার আলো — বট চালু থাকলে
-     -------------------------------------------------------------------
-     চার কিনারায় চারটে সরু ফালি; প্রতিটায় গোলাপি → বেগুনি → নীল → সায়ান →
-     কোরাল রঙের ট্র্যাক ঘড়ির কাঁটার দিকে থামাহীন দৌড়ায়। চলা শুধু transform-এ,
-     জ্বলা-কমা শুধু opacity-তে। ক্লিক আটকায় না; reduced motion-এ খুব ধীর।
      =================================================================== */
   const AI_GLOW_ID = "qx-ai-glow";
   const AI_GLOW_STYLE_ID = "qx-ai-glow-style";
@@ -615,12 +612,6 @@
 
   /* ===================================================================
      Profit হলে স্ক্রিনের মাঝের একটু নিচে সবুজ profit orb + "Profit +$X"
-     -------------------------------------------------------------------
-     চকচকে সবুজ গোলক, ভেতরে সাদা ↑ তীর আস্তে ওঠানামা করে, নিচ থেকে সোনালি কণা
-     উঠে মিলিয়ে যায়, মাঝে মাঝে আলোর ঝলক পার হয়; গোলকটা হৃৎস্পন্দনের মতো ধুকপুক
-     করে, চারপাশে সবুজ/টিল/সোনালি আভা আর রিং। নিচে Inter ফন্টে (Google Fonts)
-     লেখা। লাফিয়ে আসে, ৩ সেকেন্ড থাকে, তারপর ঝলকে উঠে ওপরে ভেসে ছোট হয়ে মিলিয়ে
-     যায়। দেখানোর মাঝে আবার profit এলে লেখা বদলে সময় নতুন করে শুরু।
      =================================================================== */
   const ORB_ID = "qx-profit-orb";
   const ORB_STYLE_ID = "qx-profit-orb-style";
@@ -708,9 +699,6 @@
 
   const fmtProfit = (n) => "+$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // কাছাকাছি সময়ে বন্ধ হওয়া ট্রেডের profit যোগ হয়ে একটাই orb: প্রথমটার পর
-  // ORB_GATHER_MS অপেক্ষা করে মোট দেখায়; orb দেখানোর মধ্যে আরও এলে মোটে যোগ
-  // হয়ে সময় নতুন করে শুরু। orb সরে যাওয়া শুরু হলে মোট শূন্য থেকে।
   const showProfitOrb = (amount) => {
     if (!qxEngineLive || !(amount > 0)) return;
     orbSum = Math.round((orbSum + amount) * 1e4) / 1e4;
