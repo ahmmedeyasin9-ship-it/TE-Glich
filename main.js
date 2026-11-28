@@ -1,12 +1,10 @@
 /* =====================================================================
-   QUOTEX ZR PRO — বুকমার্ক সংস্করণ
+   RX COMMUNITY — বুকমার্ক সংস্করণ
    ---------------------------------------------------------------------
    Read-only সংস্করণ: Trader ID / License verification সরানো হয়েছে।
    কোনো Buy/Sell click আটকানো হয় না; শুধু market/socket data পর্যবেক্ষণ করে।
-
    পপআপ: Candle time (সেকেন্ড, ডিফল্ট 5) → Apply।
    socket থেকে শুধু পড়া হয় — চার্ট, ব্যালেন্স বা ট্রেডের ফলাফল বদলানো হয় না।
-
    বন্ধ: qxUninstall()
    ===================================================================== */
 (() => {
@@ -21,7 +19,6 @@
   /* ===================================================================
      অংশ ১ — ডেটা ট্র্যাকিং (শুধু পড়া) + WS হুক
      =================================================================== */
-
   const state = {
     asset: null,
     assetSource: null,
@@ -35,6 +32,7 @@
     events: {},
     sockets: [],
   };
+
   let lastDataAt = 0;
 
   const countEvent = (name) => {
@@ -109,7 +107,6 @@
     const last = parsed[parsed.length - 1];
     const nowServer = Date.now() / 1000 + state.serverOffset;
     const currentStart = Math.floor(nowServer / state.period) * state.period;
-
     const closed = parsed.filter((k) => k.start < currentStart);
     state.history = closed.slice(-50);
     if (last.start === currentStart) {
@@ -150,9 +147,7 @@
 
   const handleIncomingText = (text) => {
     if (text.length > 2 && (text[0] === "[" || text[0] === "{")) {
-      try {
-        handlePayload(JSON.parse(text));
-      } catch (_) {}
+      try { handlePayload(JSON.parse(text)); } catch (_) {}
       return;
     }
     const msg = parseSocketIoText(text);
@@ -172,11 +167,7 @@
     let bytes = new Uint8Array(buf);
     if (bytes.length && bytes[0] < 10) bytes = bytes.subarray(1);
     const text = decoder.decode(bytes);
-    try {
-      handlePayload(JSON.parse(text));
-    } catch (_) {
-      handleIncomingText(text);
-    }
+    try { handlePayload(JSON.parse(text)); } catch (_) { handleIncomingText(text); }
   };
 
   const handleOutgoing = (data) => {
@@ -260,16 +251,13 @@
     if (ev !== "s_orders/close") return;
     const bytes = new Uint8Array(raw);
     const off = bytes.length && bytes[0] < 10 ? 1 : 0;
-    try {
-      onOrdersClosed(JSON.parse(decoder.decode(bytes.subarray(off))));
-    } catch (_) {}
+    try { onOrdersClosed(JSON.parse(decoder.decode(bytes.subarray(off)))); } catch (_) {}
   };
 
   /* --- হুক: চালু থাকা socket-ও ধরতে MessageEvent.data + send প্যাচ করি --- */
   const PROC = Symbol("qxProcessed");
   const nativeDataDesc = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data");
   const nativeGetData = nativeDataDesc.get;
-
   Object.defineProperty(MessageEvent.prototype, "data", {
     configurable: true,
     enumerable: nativeDataDesc.enumerable,
@@ -282,9 +270,7 @@
         this[PROC] = true;
         noteSocket(tgt.url);
         trackState(raw);
-        try {
-          trackDeals(tgt, raw);
-        } catch (_) {}
+        try { trackDeals(tgt, raw); } catch (_) {}
       }
       return raw;
     },
@@ -292,9 +278,7 @@
 
   const nativeSend = WebSocket.prototype.send;
   WebSocket.prototype.send = function (data) {
-    try {
-      handleOutgoing(data);
-    } catch (_) {}
+    try { handleOutgoing(data); } catch (_) {}
     return nativeSend.apply(this, arguments);
   };
 
@@ -312,10 +296,8 @@
   /* ===================================================================
      অংশ ২ — UI প্যানেল (Shadow DOM)
      =================================================================== */
-
-  const APP_TITLE = "QUOTEX ZR PRO";
-  const SITE_ORIGIN = "https://quotexzrpro.netlify.app";
-  const LOGO_URL = SITE_ORIGIN + "/logo-256.png";
+  const APP_TITLE = "RX COMMUNITY";
+  const LOGO_URL = "https://i.postimg.cc/25R5vy9c/IMG-20261128-101239-629.jpg";
 
   /* ===================================================================
      অংশ ১.৫ — কোনো Trader ID / License Verification নেই
@@ -323,8 +305,8 @@
      এই সংস্করণ শুধু market/socket data পর্যবেক্ষণ করে।
      Buy/Sell বাটনে কোনো listener বা বাধা যোগ করা হয় না।
      =================================================================== */
-
   const DEFAULT_CANDLE_SECONDS = 5;
+
   // পপআপের রঙ — সাইটের লোগোর রঙে। RGB মানগুলো "r, g, b" আকারে (rgba-তে ব্যবহারের জন্য)।
   const THEME = {
     accent: "30, 144, 255",
@@ -353,10 +335,9 @@
       if (raw) ui = { ...ui, ...JSON.parse(raw) };
     } catch (_) {}
   };
+
   const save = () => {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(ui));
-    } catch (_) {}
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(ui)); } catch (_) {}
   };
 
   const old = document.getElementById("qx-candle-round-host");
@@ -365,13 +346,19 @@
   const host = document.createElement("div");
   host.id = "qx-candle-round-host";
   const root = host.attachShadow({ mode: "open" });
+
   root.innerHTML = `
     <style>
       @import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Sora:wght@400;500;600;700&display=swap");
       :host { all: initial; }
       .pro-overlay {
-        --a: ${THEME.accent}; --a2: ${THEME.accent2}; --a3: ${THEME.accent3};
-        --card1: ${THEME.cardTop}; --card2: ${THEME.cardBottom}; --ov: ${THEME.overlay}; --fld: ${THEME.field};
+        --a: ${THEME.accent};
+        --a2: ${THEME.accent2};
+        --a3: ${THEME.accent3};
+        --card1: ${THEME.cardTop};
+        --card2: ${THEME.cardBottom};
+        --ov: ${THEME.overlay};
+        --fld: ${THEME.field};
       }
       * { box-sizing: border-box; }
       @keyframes proPulse {
@@ -383,9 +370,15 @@
         100% { transform: translateX(220%) rotate(12deg); }
       }
       .pro-overlay {
-        position: fixed; inset: 0; z-index: 2147483647;
-        display: flex; align-items: center; justify-content: center; padding: 20px;
-        background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(var(--a), .18), transparent 55%),
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background:
+          radial-gradient(ellipse 80% 60% at 50% 0%, rgba(var(--a), .18), transparent 55%),
           radial-gradient(ellipse 60% 50% at 80% 100%, rgba(var(--a3), .12), transparent 50%),
           rgba(var(--ov), .88);
         backdrop-filter: blur(14px);
@@ -394,68 +387,117 @@
       }
       .pro-overlay.out { opacity: 0; visibility: hidden; pointer-events: none; }
       .pro-card {
-        position: relative; width: min(100%, 380px); padding: 28px 26px 24px;
-        border-radius: 22px; overflow: hidden; text-align: center; color: ${THEME.text};
+        position: relative;
+        width: min(100%, 380px);
+        padding: 28px 26px 24px;
+        border-radius: 22px;
+        overflow: hidden;
+        text-align: center;
+        color: ${THEME.text};
         border: 1.5px solid transparent;
-        background: linear-gradient(165deg, rgba(var(--card1), .97) 0%, rgba(var(--card2), .98) 100%) padding-box,
+        background:
+          linear-gradient(165deg, rgba(var(--card1), .97) 0%, rgba(var(--card2), .98) 100%) padding-box,
           linear-gradient(135deg, rgb(var(--a)), rgb(var(--a2)) 50%, rgb(var(--a3))) border-box;
-        box-shadow: 0 0 0 1px rgba(255,255,255,.04) inset,
+        box-shadow:
+          0 0 0 1px rgba(255,255,255,.04) inset,
           0 24px 80px rgba(0, 0, 0, .55),
           0 0 48px rgba(var(--a), .22);
       }
       .pro-card::before {
-        content: ""; position: absolute; inset: -40%; pointer-events: none;
+        content: "";
+        position: absolute;
+        inset: -40%;
+        pointer-events: none;
         background: linear-gradient(105deg, transparent 40%, rgba(var(--a), .08) 50%, transparent 60%);
         animation: proScan 4.5s ease-in-out infinite;
       }
       .pro-ring {
-        position: absolute; top: -60px; left: 50%; width: 200px; height: 200px;
-        margin-left: -100px; border-radius: 50%;
+        position: absolute;
+        top: -60px;
+        left: 50%;
+        width: 200px;
+        height: 200px;
+        margin-left: -100px;
+        border-radius: 50%;
         border: 1px solid rgba(var(--a), .25);
         box-shadow: 0 0 40px rgba(var(--a), .2);
         animation: proPulse 3s ease-in-out infinite;
       }
       .pro-logo {
-        position: relative; width: 88px; height: 88px; margin: 0 auto 12px;
-        border-radius: 50%; object-fit: cover;
+        position: relative;
+        width: 88px;
+        height: 88px;
+        margin: 0 auto 12px;
+        border-radius: 50%;
+        object-fit: cover;
         border: 2px solid rgba(var(--a), .6);
         box-shadow: 0 0 0 4px rgba(var(--a), .1), 0 0 24px rgba(var(--a), .45);
       }
       .pro-title {
-        position: relative; margin: 0;
+        position: relative;
+        margin: 0;
         font: 800 1.15rem/1.2 "Orbitron", sans-serif;
-        letter-spacing: .06em; text-transform: uppercase;
+        letter-spacing: .06em;
+        text-transform: uppercase;
         background: linear-gradient(90deg, ${THEME.title});
-        -webkit-background-clip: text; background-clip: text; color: transparent;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
         text-shadow: 0 0 30px rgba(var(--a), .3);
       }
       .pro-sub {
-        position: relative; margin: 6px 0 22px; font-size: 12px; color: ${THEME.sub};
+        position: relative;
+        margin: 6px 0 22px;
+        font-size: 12px;
+        color: ${THEME.sub};
         letter-spacing: .04em;
       }
       .pro-step { position: relative; text-align: left; }
       .pro-step[hidden] { display: none; }
       .pro-label {
-        display: block; font-size: 11px; font-weight: 600; text-transform: uppercase;
-        letter-spacing: .08em; color: ${THEME.label}; margin-bottom: 8px;
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        color: ${THEME.label};
+        margin-bottom: 8px;
       }
-      .pro-hint { font-size: 12px; color: ${THEME.hint}; margin: -4px 0 10px; line-height: 1.45; }
+      .pro-hint {
+        font-size: 12px;
+        color: ${THEME.hint};
+        margin: -4px 0 10px;
+        line-height: 1.45;
+      }
       .pro-field {
-        width: 100%; height: 48px; padding: 0 14px; border-radius: 12px;
-        border: 1.5px solid rgba(var(--a), .45); background: rgba(var(--fld), .85);
-        color: ${THEME.text}; font-size: 15px; font-family: inherit;
+        width: 100%;
+        height: 48px;
+        padding: 0 14px;
+        border-radius: 12px;
+        border: 1.5px solid rgba(var(--a), .45);
+        background: rgba(var(--fld), .85);
+        color: ${THEME.text};
+        font-size: 15px;
+        font-family: inherit;
         font-variant-numeric: tabular-nums;
         transition: border-color .2s, box-shadow .2s;
       }
       .pro-field:focus {
-        outline: none; border-color: rgb(var(--a));
+        outline: none;
+        border-color: rgb(var(--a));
         box-shadow: 0 0 0 4px rgba(var(--a), .18);
       }
       .pro-field::-webkit-outer-spin-button,
       .pro-field::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
       .pro-btn {
-        width: 100%; margin-top: 14px; height: 48px; border: none; border-radius: 12px;
-        cursor: pointer; font: 700 14px "Sora", sans-serif; letter-spacing: .04em;
+        width: 100%;
+        margin-top: 14px;
+        height: 48px;
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        font: 700 14px "Sora", sans-serif;
+        letter-spacing: .04em;
         color: ${THEME.buttonText};
         background: linear-gradient(135deg, ${THEME.button});
         box-shadow: 0 10px 28px rgba(var(--a), .45);
@@ -464,7 +506,10 @@
       .pro-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
       .pro-btn:active { transform: translateY(0); }
       .pro-err {
-        margin: 10px 0 0; font-size: 12px; color: #fca5a5; text-align: center;
+        margin: 10px 0 0;
+        font-size: 12px;
+        color: #fca5a5;
+        text-align: center;
       }
       .pro-err[hidden] { display: none; }
       /* অ্যান্ড্রয়েডে চলমান চার্টের ওপর backdrop-filter ঝলকায় — মোবাইলে blur ছাড়া গাঢ় পর্দা */
@@ -489,12 +534,9 @@
     </div>`;
 
   const $ = (s) => root.querySelector(s);
-
   const proLogo = $(".pro-logo");
   if (proLogo) {
-    proLogo.addEventListener("error", () => {
-      proLogo.style.display = "none";
-    });
+    proLogo.addEventListener("error", () => { proLogo.style.display = "none"; });
     proLogo.src = LOGO_URL;
   }
 
@@ -529,7 +571,10 @@
       G + " .b{bottom:0;left:0;right:0;height:var(--t)}",
       G + " .rt{top:0;bottom:0;right:0;width:var(--t)}",
       G + " .lf{top:0;bottom:0;left:0;width:var(--t)}",
-      edge("t", "180deg"), edge("b", "0deg"), edge("rt", "270deg"), edge("lf", "90deg"),
+      edge("t", "180deg"),
+      edge("b", "0deg"),
+      edge("rt", "270deg"),
+      edge("lf", "90deg"),
       G + " .s>b>i{position:absolute;display:block;will-change:transform}",
       G + " .t>i," + G + " .b>i{top:0;bottom:0;left:0;width:200%;" +
         "background:linear-gradient(90deg," + HUES + ") 0 0/50% 100% repeat-x}",
@@ -549,10 +594,7 @@
   };
   const setAiGlow = (on) => {
     let el = document.getElementById(AI_GLOW_ID);
-    if (!on) {
-      if (el) el.classList.remove("on");
-      return;
-    }
+    if (!on) { if (el) el.classList.remove("on"); return; }
     ensureAiGlowStyle();
     if (!el) {
       el = document.createElement("div");
@@ -574,12 +616,11 @@
   /* ===================================================================
      Profit হলে স্ক্রিনের মাঝের একটু নিচে সবুজ profit orb + "Profit +$X"
      -------------------------------------------------------------------
-     চকচকে সবুজ গোলক, ভেতরে সাদা ↑ তীর আস্তে ওঠানামা করে, নিচ থেকে
-     সোনালি কণা উঠে মিলিয়ে যায়, মাঝে মাঝে আলোর ঝলক পার হয়; গোলকটা
-     হৃৎস্পন্দনের মতো ধুকপুক করে, চারপাশে সবুজ/টিল/সোনালি আভা আর রিং।
-     নিচে Inter ফন্টে (Google Fonts) লেখা। লাফিয়ে আসে, ৩ সেকেন্ড থাকে,
-     তারপর ঝলকে উঠে ওপরে ভেসে ছোট হয়ে মিলিয়ে যায়। দেখানোর মাঝে আবার
-     profit এলে লেখা বদলে সময় নতুন করে শুরু।
+     চকচকে সবুজ গোলক, ভেতরে সাদা ↑ তীর আস্তে ওঠানামা করে, নিচ থেকে সোনালি কণা
+     উঠে মিলিয়ে যায়, মাঝে মাঝে আলোর ঝলক পার হয়; গোলকটা হৃৎস্পন্দনের মতো ধুকপুক
+     করে, চারপাশে সবুজ/টিল/সোনালি আভা আর রিং। নিচে Inter ফন্টে (Google Fonts)
+     লেখা। লাফিয়ে আসে, ৩ সেকেন্ড থাকে, তারপর ঝলকে উঠে ওপরে ভেসে ছোট হয়ে মিলিয়ে
+     যায়। দেখানোর মাঝে আবার profit এলে লেখা বদলে সময় নতুন করে শুরু।
      =================================================================== */
   const ORB_ID = "qx-profit-orb";
   const ORB_STYLE_ID = "qx-profit-orb-style";
@@ -591,6 +632,7 @@
   let orbOutTimer = null;
   let orbGatherTimer = null;
   let orbSum = 0;
+
   const ensureOrbStyle = () => {
     if (!document.getElementById(ORB_FONT_ID)) {
       const lk = document.createElement("link");
@@ -663,8 +705,9 @@
     ].join("\n");
     (document.head || document.documentElement).appendChild(st);
   };
-  const fmtProfit = (n) =>
-    "+$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const fmtProfit = (n) => "+$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
   // কাছাকাছি সময়ে বন্ধ হওয়া ট্রেডের profit যোগ হয়ে একটাই orb: প্রথমটার পর
   // ORB_GATHER_MS অপেক্ষা করে মোট দেখায়; orb দেখানোর মধ্যে আরও এলে মোটে যোগ
   // হয়ে সময় নতুন করে শুরু। orb সরে যাওয়া শুরু হলে মোট শূন্য থেকে।
@@ -682,6 +725,7 @@
       renderProfitOrb();
     }, ORB_GATHER_MS);
   };
+
   const renderProfitOrb = () => {
     if (!qxEngineLive || !(orbSum > 0)) return;
     const amount = orbSum;
@@ -714,6 +758,7 @@
       orbOutTimer = setTimeout(() => el.remove(), ORB_OUT_MS + 50);
     }, ORB_HOLD_MS);
   };
+
   const removeProfitOrb = () => {
     clearTimeout(orbTimer);
     clearTimeout(orbOutTimer);
