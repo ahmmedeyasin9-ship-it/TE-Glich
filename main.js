@@ -12,7 +12,7 @@
   if (window.__qxCandleConsole) return;
   window.__qxCandleConsole = true;
 
-  const STORE_KEY = "qxCandleRoundUi";
+  const STORE_KEY = "rxCommunityCandleUi";
   const decoder = new TextDecoder();
   let qxEngineLive = false;
 
@@ -520,7 +520,7 @@
     <div class="pro-overlay">
       <div class="pro-card">
         <div class="pro-ring"></div>
-        <img class="pro-logo" alt="${APP_TITLE}" />
+        <img class="pro-logo" src="${LOGO_URL}" alt="${APP_TITLE}" />
         <h1 class="pro-title">${APP_TITLE}</h1>
         <p class="pro-sub">Secure candle engine · access verified</p>
         <div class="pro-step pro-step-candle">
@@ -537,7 +537,7 @@
   const proLogo = $(".pro-logo");
   if (proLogo) {
     proLogo.addEventListener("error", () => { proLogo.style.display = "none"; });
-    proLogo.src = LOGO_URL;
+    proLogo.setAttribute("src", LOGO_URL);
   }
 
   /* ===================================================================
